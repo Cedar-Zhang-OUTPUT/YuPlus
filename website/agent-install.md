@@ -5,16 +5,16 @@
 ## 当前发行版与可信来源
 
 - 支持平台：macOS。
-- GitHub Release：**v0.3.34**；Python 包 `yuplus-local` 的版本为 **0.3.34**，两者对应同一发行版。
+- GitHub Release：**v0.3.35**；Python 包 `yuplus-local` 的版本为 **0.3.35**，两者对应同一发行版。
 - 官方仓库：https://github.com/Cedar-Zhang-OUTPUT/YuPlus
-- 发布说明：https://github.com/Cedar-Zhang-OUTPUT/YuPlus/releases/tag/v0.3.34
-- 安装包：https://github.com/Cedar-Zhang-OUTPUT/YuPlus/releases/download/v0.3.34/YuPlus-v0.3.34.tar.gz
-- 校验文件：https://github.com/Cedar-Zhang-OUTPUT/YuPlus/releases/download/v0.3.34/SHA256SUMS.txt
-- 安装包 SHA-256：`169e7fcc3f3e61f81e109b480b621f38f2e7ba3838a79f40071ae16eb9c5ac40`
+- 发布说明：https://github.com/Cedar-Zhang-OUTPUT/YuPlus/releases/tag/v0.3.35
+- 安装包：https://github.com/Cedar-Zhang-OUTPUT/YuPlus/releases/download/v0.3.35/YuPlus-v0.3.35.tar.gz
+- 校验文件：https://github.com/Cedar-Zhang-OUTPUT/YuPlus/releases/download/v0.3.35/SHA256SUMS.txt
+- 安装包 SHA-256：`3a4e6d22056e8ef5399a0040b5e8244e5c6619973a5756d8818794bfd9d75a71`
 
 固定下载上述版本。不要将 main 分支、旧开发目录或演示数据冒充正式安装。版本发布后如发现错误，报告具体问题，不改写原发布包或擅自修改应用绕过校验。
 
-v0.3.34 明确两份 Skill 的浏览器选择顺序：用户指定优先，否则优先 Codex 或当前 harness 的内置浏览器；确认不可用或无法完成操作后才使用其他浏览器工具，并说明原因。均不可用时提供核验后的链接，不声称已打开。启动参考与安装指南同步更新，数据库保持 schema 12。
+v0.3.35 增加同一排期的多个制作内容视图：总览、Mapping / MR 等分视图和未分组。共享节点只存一次，改期后各视图同步，历史版本保留原日期与目录。Agent 可通过 CLI / Skill 维护视图和 D13 / D14 归属。旧排期不自动分组，项目与案例库设置保留，数据库仍为 schema 12。浏览器继续优先使用用户指定或当前 harness 的内置浏览器。
 
 保留 v0.3.33 的 Eagle 连接状态修复。Agent 通过 `eagle status/record` 将真实检查结果写回同一工作空间，页面每 5 秒读取保存的状态，显示连接标记、实际库名、素材可读情况和检查时间；超过 24 小时显示“连接待复核”。按钮仍只复制 Skill 指令并附当前数据目录，复制不代表已连接。既有连接需补一次真实验证与回写，不能仅凭旧配置或用户描述标记成功。
 
@@ -59,10 +59,10 @@ v0.3.34 明确两份 Skill 的浏览器选择顺序：用户指定优先，否�
 
 ```sh
 curl --fail --location --proto '=https' --tlsv1.2 \
-  https://github.com/Cedar-Zhang-OUTPUT/YuPlus/releases/download/v0.3.34/YuPlus-v0.3.34.tar.gz \
-  --output YuPlus-v0.3.34.tar.gz
+  https://github.com/Cedar-Zhang-OUTPUT/YuPlus/releases/download/v0.3.35/YuPlus-v0.3.35.tar.gz \
+  --output YuPlus-v0.3.35.tar.gz
 curl --fail --location --proto '=https' --tlsv1.2 \
-  https://github.com/Cedar-Zhang-OUTPUT/YuPlus/releases/download/v0.3.34/SHA256SUMS.txt \
+  https://github.com/Cedar-Zhang-OUTPUT/YuPlus/releases/download/v0.3.35/SHA256SUMS.txt \
   --output SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt
 ```
@@ -70,8 +70,8 @@ shasum -a 256 -c SHA256SUMS.txt
 同时核对计算出的摘要与本文件上面的固定摘要。下载或校验失败时停止执行，不忽略错误继续解压。校验成功后：
 
 ```sh
-tar -xzf YuPlus-v0.3.34.tar.gz
-cd YuPlus-v0.3.34
+tar -xzf YuPlus-v0.3.35.tar.gz
+cd YuPlus-v0.3.35
 ```
 
 读取包内 README.md 及安装入口说明。安装包包含 CLI 源码、前端静态资源、两份 Skill 和安装器，不需要另外搭建数据库服务或 Node 前端服务。
@@ -86,9 +86,9 @@ cd YuPlus-v0.3.34
 
 已有自定义安装时，显式传入其应用前缀，例如 `./install.sh --prefix '/实际应用目录'`；安装器会沿用该前缀安装记录中的数据和 Skill 目录。仅在用户有意选择新位置时传 `--data-dir` 或 `--skills-dir`，不指向 `.preview` 或验收目录。
 
-从旧版本升级或确实需要重装时，先用旧安装记录中的 CLI 显式传入已核验的 `--data-dir DIR`，执行 `backup create --output NEW_BACKUP_DIR --json`，将数据库和材料备份到与数据目录分开的新目录。备份失败则保留旧安装并处理具体问题，不继续升级。随后执行 `status --json` 和 `stop --json`，检查停止结果；安装完成后对同一目录重新 `start`。v0.3.34 不会自动重启已运行的服务，健康接口也不报告代码版本，不能凭安装成功就认定旧进程已经换成新代码。无法验证或停止旧服务时保留现场，报告具体问题，不按端口强杀进程。
+从旧版本升级或确实需要重装时，先用旧安装记录中的 CLI 显式传入已核验的 `--data-dir DIR`，执行 `backup create --output NEW_BACKUP_DIR --json`，将数据库和材料备份到与数据目录分开的新目录。备份失败则保留旧安装并处理具体问题，不继续升级。随后执行 `status --json` 和 `stop --json`，检查停止结果；安装完成后对同一目录重新 `start`。v0.3.35 不会自动重启已运行的服务，健康接口也不报告代码版本，不能凭安装成功就认定旧进程已经换成新代码。无法验证或停止旧服务时保留现场，报告具体问题，不按端口强杀进程。
 
-v0.3.34 会复用已有的 `PREFIX/venv`；`--python` 和 `--managed-python` 不会重建它。若现有环境损坏或 Python/SQLite 不达标，不要反复对原前缀重装。保留旧安装，选择一个不存在的新应用前缀，并显式传入原数据目录与原 Skill 目录；这会沿用项目数据并让未修改的托管 Skill 指向新 CLI。执行前说明新应用位置；若涉及已修改的 Skill，则按下文冲突规则处理。旧服务无法停止时先报告，避免两套服务混用。
+v0.3.35 会复用已有的 `PREFIX/venv`；`--python` 和 `--managed-python` 不会重建它。若现有环境损坏或 Python/SQLite 不达标，不要反复对原前缀重装。保留旧安装，选择一个不存在的新应用前缀，并显式传入原数据目录与原 Skill 目录；这会沿用项目数据并让未修改的托管 Skill 指向新 CLI。执行前说明新应用位置；若涉及已修改的 Skill，则按下文冲突规则处理。旧服务无法停止时先报告，避免两套服务混用。
 
 安装入口会复用满足 Python ≥3.12、SQLite ≥3.51.3 的运行环境；缺少时通过官方 uv 安装器准备私有 Python。之后安装 `yuplus-local`、`yuplus` 与 `yuplus-visualization` 两份 Skill，初始化数据目录并检查飞书认证。需要网络下载运行时与依赖；不修改 shell 配置。
 
@@ -96,7 +96,7 @@ v0.3.34 会复用已有的 `PREFIX/venv`；`--python` 和 `--managed-python` 不
 
 如果已有 Skill 是符号链接、非安装器管理或包含用户修改，安装器会拒绝覆盖。保留这些文件，说明具体路径和冲突，由用户选择处理方式。不要先删除旧 Skill 再重试。
 
-升级 schema 1–11 的旧数据库时，v0.3.34 首次访问会迁移到 schema 12，并在数据目录旁的 `数据目录名-migration-backups` 中保存迁移前的完整备份。保留升级前备份；若需要回退旧程序，将该备份恢复到一个新数据目录，不让旧程序直接操作已迁移的 schema 12 库。安装后查询包版本应为 `0.3.34`，并确认 `doctor` 返回 `schema_version: 12`。
+升级 schema 1–11 的旧数据库时，v0.3.35 首次访问会迁移到 schema 12，并在数据目录旁的 `数据目录名-migration-backups` 中保存迁移前的完整备份。保留升级前备份；若需要回退旧程序，将该备份恢复到一个新数据目录，不让旧程序直接操作已迁移的 schema 12 库。安装后查询包版本应为 `0.3.35`，并确认 `doctor` 返回 `schema_version: 12`。
 
 ## 4. 读取已安装 Skill，并检查环境
 
@@ -126,7 +126,7 @@ CLI --data-dir DATA_DIR status --json
 
 ## 6. 群聊监控的安装边界
 
-v0.3.34 提供 `monitor` 命令和监控面板。确认安装后的 CLI 帮助包含该命令，并按需读取正式 Skill 的 `references/chat-monitoring.md`。只有用户明确指定项目群并要求监控时，才核实群身份、绑定项目并通过当前 Codex 宿主的原生定时工具建立任务。安装或升级本身不创建监控、不读取真实群消息、不创建测试定时任务。
+v0.3.35 提供 `monitor` 命令和监控面板。确认安装后的 CLI 帮助包含该命令，并按需读取正式 Skill 的 `references/chat-monitoring.md`。只有用户明确指定项目群并要求监控时，才核实群身份、绑定项目并通过当前 Codex 宿主的原生定时工具建立任务。安装或升级本身不创建监控、不读取真实群消息、不创建测试定时任务。
 
 默认间隔60分钟，可按用户要求调整；首次收集全部可访问历史，再按时间顺序维护 draft 和已有受影响 review。没有宿主定时工具时只能手动同步，不宣称自动检查已接通。真实群聊与定时唤起需在用户指定目标后验收；已保存调度回执不等于真实运行成功。
 
