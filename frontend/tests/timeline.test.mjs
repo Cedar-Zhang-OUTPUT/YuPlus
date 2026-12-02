@@ -47,3 +47,42 @@ test('short schedules use timed ticks and preserve the exact final minute', () =
   const single = timelineScale([milestoneDates({data:{date:'2027-01-05T10:15'}})]);
   assert.ok(single.max>single.min && single.ticks.length>0);
 });
+
+const { timelineViews, timelineItems, timelineGroupLabel, deliveryDateMatch } = await import('../public/data/timeline.js');
+const schedule = () => ({timeline_groups:[{id:'mapping',name:'Mapping'},{id:'mr',name:'MR'},{id:'empty',name:'Empty'}],items:[
+  {item_id:'a',data:{event:'Script',start:'2026-12-05',timeline_group_ids:['mapping']}},
+  {item_id:'b',data:{event:'Script',start:'2026-12-10',timeline_group_ids:['mr']}},
+  {item_id:'shared',data:{event:'Review',start:'2026-12-20',timeline_group_ids:['mapping','mr']}},
+  {item_id:'undated',data:{event:'Pending',timeline_group_ids:['mr']}},
+  {item_id:'old',data:{event:'Legacy'}}
+]});
+test('views count shared records once in total and retain undated and legacy items', () => {
+  const p=schedule();
+  assert.deepEqual(timelineViews(p).map(v=>[v.name,v.count]),[['总览',5],['Mapping',2],['MR',3],['Empty',0],['未分组',1]]);
+  assert.deepEqual(timelineItems(p,'mr').map(i=>i.item_id),['b','shared','undated']);
+  assert.deepEqual(timelineItems(p,'@ungrouped').map(i=>i.item_id),['old']);
+  assert.deepEqual(timelineItems(p,'empty'),[]);
+  assert.equal(timelineGroupLabel(p,p.items[2]),'共享 · Mapping / MR');
+});
+test('all views read the same shared record, including after rescheduling', () => {
+  const p=schedule(); const shared=timelineItems(p,'mapping')[1];
+  assert.strictEqual(shared,timelineItems(p,'mr')[1]);
+  shared.data.start='2026-12-23';
+  assert.equal(timelineItems(p,'mr')[1].data.start,'2026-12-23');
+  assert.equal(timelineItems(p).length,5);
+});
+test('historical catalogs keep old names and unknown memberships remain discoverable', () => {
+  const old=schedule(); const current=structuredClone(old); current.timeline_groups[0].name='Mapping film';
+  assert.equal(timelineViews(old)[1].name,'Mapping');
+  assert.equal(timelineViews(current)[1].name,'Mapping film');
+  const legacy={items:[{data:{timeline_group_ids:['missing']}}]};
+  assert.equal(timelineItems(legacy,'@ungrouped').length,1);
+  assert.match(timelineGroupLabel(legacy,legacy.items[0]),/待核对/);
+});
+test('delivery suggestions respect production membership and reject ambiguous matches', () => {
+  const p=schedule(); const d={granularity:'Script',timeline_group_ids:['mr']};
+  assert.equal(deliveryDateMatch(d,p.items).item_id,'b');
+  assert.equal(deliveryDateMatch({granularity:'Script'},p.items),null);
+  assert.equal(deliveryDateMatch(d,[...p.items,p.items[1]]),null);
+  assert.equal(deliveryDateMatch({granularity:'Review',timeline_group_ids:['mr']},p.items).item_id,'shared');
+});

@@ -127,6 +127,13 @@ def plan(app, kind, pid, ident):
         take_ids('review_checks', 'review_revision_id', revisions)
 
     identities = {r['id'] for rows in chosen.values() for r in rows.values() if 'id' in r}
+    if kind=='draft' and roots[0]['type_key']=='milestones':
+        # Group IDs are scoped to the project's D13 rather than object IDs.
+        group_ids={g['id'] for r in chosen.get('object_revisions',{}).values()
+                   for g in json.loads(r['payload_json']).get('timeline_groups',[])}
+        for row in db.execute("SELECT r.id,r.payload_json FROM object_revisions r JOIN objects o ON o.project_id=r.project_id AND o.id=r.object_id WHERE r.project_id=? AND o.type_key='deliverables'",(pid,)):
+            if any(group_ids.intersection(it['data'].get('timeline_group_ids',[])) for it in json.loads(row['payload_json'])['items']):
+                blockers.append({'table':'object_revisions','id':row['id'],'reason':'交付当前或历史记录仍引用此排期的制作内容视图。'})
     # Check actual SQL references as well as JSON business relationships and receipts.
     # Histories count too: hiding a consumer cannot remove a provenance dependency.
     if kind != 'project':

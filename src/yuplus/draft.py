@@ -120,6 +120,18 @@ def _check_final_resource_references(ctx):
             for field,valid in [('task_item_ids',tasks),('open_question_item_ids',questions)]:
                 if not set(item['data'].get(field,[]))<=set(valid):raise YuError('INVALID_ITEM_REFERENCE','创意方案或反馈仍引用该任务/议题，请一起更新关联。')
 
+def _check_final_timeline_groups(ctx):
+    """Validate the final batch, including unchanged items and cross-object links."""
+    objects=ctx.db.execute("SELECT id,type_key,current_revision_id FROM objects WHERE project_id=? AND type_key IN ('milestones','deliverables') AND archived_at IS NULL",(ctx.project_id,)).fetchall()
+    payloads=[(o,load_revision(ctx.db,ctx.project_id,o['current_revision_id'])['payload']) for o in objects if o['current_revision_id']]
+    groups={g['id'] for o,p in payloads if o['type_key']=='milestones' for g in p.get('timeline_groups',[])}
+    for obj,payload in payloads:
+        for item in payload['items']:
+            missing=set(item['data'].get('timeline_group_ids',[]))-groups
+            if missing:
+                raise YuError('INVALID_ITEM_REFERENCE','排期视图不存在或仍被条目引用；请在同一批次更新视图目录和归属。',
+                              details=[{'object_id':obj['id'],'item_id':item['item_id'],'timeline_group_ids':sorted(missing)}])
+
 def apply_draft(ctx,request):
     ops=request['objects'];unique([o['op_id'] for o in ops],'op_id')
     unique([(o['type_key'],o['scope_key']) for o in ops],'对象类型与范围')
@@ -142,6 +154,14 @@ def apply_draft(ctx,request):
             oid=new_id('obj');insert(ctx.db,'objects',project_id=ctx.project_id,id=oid,layer='draft',type_key=typ,scope_key=scope,created_at=now());o=get_object(ctx.db,ctx.project_id,oid)
         old=load_revision(ctx.db,ctx.project_id,actual) if actual else None
         oldpayload=old['payload'] if old else {'title':typ,'items':[],'item_order':[]}
+        groups=copy.deepcopy(op.get('timeline_groups',oldpayload.get('timeline_groups')))
+        if groups is not None:
+            if typ!='milestones':raise YuError('INVALID_INPUT','只有 D13 可定义排期视图。')
+            unique([g['id'] for g in groups],'排期视图 ID')
+            unique([g['name'].strip().casefold() for g in groups],'排期视图名称')
+            if any(not g['name'].strip() for g in groups):raise YuError('INVALID_INPUT','排期视图名称不能为空。')
+            if any(g['name'].strip() in {'总览','未分组'} for g in groups):raise YuError('INVALID_INPUT','总览和未分组是系统视图，请使用制作内容名称。')
+            for group in groups:group['name']=group['name'].strip()
         items={i['item_id']:copy.deepcopy(i) for i in oldpayload['items']}
         sources=copy.deepcopy(old['sources']) if old else {};deps=copy.deepcopy(old['dependencies']) if old else {}
         sets=op.get('set_items',[]);removes=op.get('remove_items',[])
@@ -154,7 +174,7 @@ def apply_draft(ctx,request):
             items[item['item_id']]={k:copy.deepcopy(item[k]) for k in ('item_id','data','epistemic_kind')}
         order=op.get('item_order',[i for i in oldpayload['item_order'] if i in items]+[i['item_id'] for i in sets if i['item_id'] not in oldpayload['item_order']])
         if len(order)!=len(items) or set(order)!=set(items):raise YuError('INVALID_INPUT','item_order 必须恰好排列全部条目。')
-        plan={'op':op,'object':o,'old':old,'items':items,'sources':sources,'dependencies':deps,'order':order}
+        plan={'op':op,'object':o,'old':old,'items':items,'sources':sources,'dependencies':deps,'order':order,'timeline_groups':groups}
         plans[op['op_id']]=plan;byobject[o['id']]=op['op_id']
     decisions=request['decisions'];unique([d['decision_key'] for d in decisions],'decision_key')
     covered=set()
@@ -210,16 +230,19 @@ def apply_draft(ctx,request):
                 if item['epistemic_kind'] in {'source_statement','user_supplied','reported'} and not sources[iid]:raise YuError('SOURCE_EVIDENCE_REQUIRED','事实或转述需要来源。')
             _data_rules(ctx,op['type_key'],op['scope_key'],item,plans)
         payload={'title':op.get('title',old['payload']['title'] if old else op['type_key']),'items':[plan['items'][i] for i in plan['order']],'item_order':plan['order']}
+        if plan['timeline_groups'] is not None:payload['timeline_groups']=plan['timeline_groups']
         substantive=revision_content(payload,sources,deps)
         if old and digest(substantive)==old['content_hash']:
             result={'object_id':plan['object']['id'],'revision_id':old['id'],'version':old['version'],'changed':False}
         else:
             if old and (payload['title']!=old['payload']['title'] or payload['item_order']!=old['payload']['item_order']):changed.add('*')
+            if old and payload.get('timeline_groups')!=old['payload'].get('timeline_groups'):changed.add('*')
             result={**write_revision(ctx,plan['object']['id'],payload,sources=sources,dependencies=deps,changed_items=sorted(changed) or ['*']),'changed':True}
             actually_changed.update((key,i) for i in changed)
         results[key]={**result,'op_id':key}
     _check_final_graph(ctx)
     _check_final_resource_references(ctx)
+    _check_final_timeline_groups(ctx)
     records=[]
     for decision in decisions:
         affected=[]

@@ -157,6 +157,34 @@ source 保存取得的材料及版本，draft 保存带依据的项目内容。�
 
 负责人使用 `owners` 字符串数组：省略或 `[]` 表示未指定，`["主策"]` 为单人，`["主策", "BD"]` 为多人。仅记录有依据的姓名或角色，不自动指派；同一时间项的负责人随该条目更新，R02 引用同一依据。姓名在甘特图标题后以灰色小字展示。
 
+#### 同一排期的多个视图
+
+一个项目仍只有一份 D13（`scope_key: "project"`）。Mapping、MR 等制作内容是这份数据的筛选视图，不能创建第二个 D13、复制共享节点或把分视图另存为独立排期。
+
+- 先 `draft show` 读取现有 D13；首次写入或不熟悉字段时，运行 `inspect_contract.py command draft.apply --type milestones`。
+- 在 D13 的 **operation 层**填写 `timeline_groups: [{"id":"mapping","name":"Mapping"},{"id":"mr","name":"MR"}]`，定义完整视图目录。省略该字段保留目录；传数组替换目录；空数组清空目录。只有 D13 可定义目录。名称可改，稳定 ID 不变；不要把它放入 `set_items[].data`。
+- 节点 `data.timeline_group_ids: ["mapping"]` 表示 Mapping；`["mapping","mr"]` 表示双方共享。共享节点仍只保存一个 `item_id`。改期时更新原条目并保留归属、来源和决定状态；总览与所有关联视图读取同一记录。
+- 未知归属省略或使用 `[]`，页面显示在“总览”和“未分组”；不得仅凭相似标题猜分组。不确定日期仍保留无日期条目，所属视图照常显示。
+- D14 的 `data.timeline_group_ids` 使用同一目录，关联交付轮次/规格。一个制作内容可以有多条 D14；它不是某一个交付条目的 ID。日期继续只存 D13，分组也不等于已确认交付截止时间。
+- 新目录与引用它的 D13/D14 条目可在同一次 `draft apply` 中写入，操作顺序不限。删除视图前在同批次调整所有引用，否则整批回滚；重命名只改目录名称。仍被 D14 引用时不能删除 D13。
+- 更新遵守原 `base_revision`、来源与决定规则。回读 D13/D14 验证归属、共享 item_id 和日期；历史 D13 使用历史目录与条目。旧项目无需迁移即可显示，不自动推断分组。视图只是筛选，不是访问权限边界。
+
+首次创建的最小示例（示例为建议，实际事实须补真实来源）：
+
+```json
+{
+  "api_version": "1", "command": "draft.apply", "reason": "按制作内容组织排期", "decisions": [],
+  "objects": [{
+    "op_id": "schedule", "type_key": "milestones", "scope_key": "project", "base_revision": null,
+    "timeline_groups": [{"id": "mapping", "name": "Mapping"}, {"id": "mr", "name": "MR"}],
+    "set_items": [{
+      "item_id": "joint_review", "epistemic_kind": "suggestion", "source_refs": [], "dependencies": [],
+      "data": {"event": "联合审片", "time_kind": "date", "start": "2026-12-20", "timeline_group_ids": ["mapping", "mr"]}
+    }]
+  }]
+}
+```
+
 ### D14 交付细节（`deliverables`）
 
 - 含义与边界：轮次、交付物、颗粒度、格式/规格、数量、限制、外部依赖和不做范围；日期统一引用 D13。

@@ -628,6 +628,15 @@ html.reading-draft { overflow-anchor:none; }
 .resource-scope p { margin:4px 0; font-size:13px; }
 .milestone-chart { min-width:0; }
 .gantt-scroll { overflow-x:auto; margin-top:14px; border:1px solid var(--separator); border-radius:12px; }
+.timeline-tabs { display:flex; gap:6px; padding:4px; max-width:100%; overflow-x:auto; border-bottom:1px solid var(--separator); }
+.timeline-tab { display:flex; flex-shrink:0; align-items:center; gap:8px; padding:10px 14px; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--label-2); font:inherit; font-size:13px; cursor:pointer; }
+.timeline-tab:hover { background:var(--bg-fill); }
+.timeline-tab[aria-selected="true"] { background:var(--bg-fill); border-color:var(--separator); color:var(--label); font-weight:600; }
+.timeline-tab:focus-visible, .timeline-views [role="tabpanel"]:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.timeline-count { padding:1px 6px; border-radius:5px; background:var(--bg-elevated); font-size:11px; font-variant-numeric:tabular-nums; }
+.timeline-summary { margin:14px 0 8px; font-size:12px; color:var(--label-2); }
+.timeline-group-label { display:block; font-size:11px; line-height:1.5; color:var(--label-2); overflow-wrap:anywhere; }
+.timeline-empty { padding:28px 16px; font-size:13px; color:var(--label-2); background:var(--bg-fill); border-radius:10px; }
 .gantt-grid { min-width:580px; }
 .gantt-axis, .gantt-row { display:grid; grid-template-columns:220px minmax(0,1fr); }
 .gantt-axis { font-size:12px; color:var(--label-3); padding:12px 16px; background:var(--bg-fill); }

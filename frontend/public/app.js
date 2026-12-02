@@ -21,11 +21,11 @@ import { basisStatus, qaState, openQuestionState } from "./data/selectors.js";
 import { expandBasis, changedBasisDetails } from "./data/provenance.js";
 import { compareBasisItems } from "./data/basis-diff.js";
 import { reviewUpdatePrompt, reviewExportPrompt } from "./data/review-prompts.js";
-import { milestoneDates, parseScheduleTime, timelineScale } from "./data/timeline.js";
+import { milestoneDates, parseScheduleTime, timelineScale, timelineViews, timelineItems, timelineGroupLabel, deliveryDateMatch, ALL_TIMELINE } from "./data/timeline.js";
 import { moneyMatches, formatMinor } from "./data/money-text.js";
 import { projectMonitors, projectMonitorSummary, monitorSummary, monitorPrompt, monitorRuns, monitorRunStatus, safeChatUrl } from "./data/monitoring.js";
 let pageLoadedAt = new Date();
-const S = { route: null, inspector: null, expanded: {}, showAllTypes: false, directoryCollapsed: true, mainNavCollapsed: false, monitorExpanded: {}, versionOf: {}, projectPrompts: { materials: {}, monitor: {} }, libraryPrompt: {}, caseFinding: {} };
+const S = { route: null, inspector: null, expanded: {}, showAllTypes: false, directoryCollapsed: true, mainNavCollapsed: false, monitorExpanded: {}, versionOf: {}, projectPrompts: { materials: {}, monitor: {} }, libraryPrompt: {}, caseFinding: {}, timelineViews: {} };
 
 /* ── 基础工具 ───────────────────────────────────────────────────────────── */
 const $ = (id) => document.getElementById(id);
@@ -1417,8 +1417,45 @@ function resourceScope(o, it) {
 }
 
 function milestoneChart(o, rev, hue) {
+  const box = el("section", "timeline-views");
+  const views = timelineViews(rev.payload);
+  let selected = views.some(v => v.id === S.timelineViews[o.id]) ? S.timelineViews[o.id] : ALL_TIMELINE;
+  const tabs = el("div", "timeline-tabs"); tabs.setAttribute("role", "tablist"); tabs.setAttribute("aria-label", "排期视图");
+  const summary = el("p", "timeline-summary"); summary.setAttribute("role", "status");
+  const panel = el("div"); panel.id = `timeline-panel-${rev.id}`; panel.setAttribute("role", "tabpanel"); panel.tabIndex = 0;
+  const buttons = views.map((view, index) => {
+    const button = el("button", "timeline-tab"); button.type = "button";
+    button.id = `timeline-tab-${rev.id}-${index}`; button.setAttribute("role", "tab"); button.setAttribute("aria-controls", panel.id);
+    const label = el("span"); label.textContent = view.name;
+    const count = el("span", "timeline-count"); count.textContent = view.count;
+    button.append(label, count);
+    button.onclick = () => { selected = view.id; S.timelineViews[o.id] = selected; show(); };
+    button.onkeydown = e => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+      e.preventDefault();
+      const next = e.key === "Home" ? 0 : e.key === "End" ? views.length - 1 : (index + (e.key === "ArrowRight" ? 1 : -1) + views.length) % views.length;
+      buttons[next].click(); buttons[next].focus();
+    };
+    tabs.append(button); return button;
+  });
+  function show() {
+    const items = timelineItems(rev.payload, selected);
+    buttons.forEach((button, index) => {
+      const active = views[index].id === selected;
+      button.setAttribute("aria-selected", String(active)); button.tabIndex = active ? 0 : -1;
+      if (active) panel.setAttribute("aria-labelledby", button.id);
+    });
+    const undated = items.filter(it => { const d = milestoneDates(it); return !Number.isFinite(d.from) || d.to < d.from; }).length;
+    summary.textContent = `${items.length} 个节点${undated ? ` · ${undated} 个日期待明确` : ""} · ${selected === ALL_TIMELINE ? "共享节点只计一次" : "与总览同步"}`;
+    panel.replaceChildren(milestoneChartContent(o, rev, hue, items));
+    if (!items.length) { const empty = el("p", "timeline-empty"); empty.textContent = "这个视图还没有节点。可让 Agent 将已有节点归入这里，或补充新的安排。"; panel.append(empty); }
+  }
+  box.append(tabs, summary, panel); show(); return box;
+}
+
+function milestoneChartContent(o, rev, hue, items) {
   const box = el("div", "milestone-chart");
-  const dated = rev.payload.items.filter((it) => { const d = milestoneDates(it); return Number.isFinite(d.from) && d.to >= d.from; })
+  const dated = items.filter((it) => { const d = milestoneDates(it); return Number.isFinite(d.from) && d.to >= d.from; })
     .sort((a,b) => milestoneDates(a).from - milestoneDates(b).from);
   if (dated.length) {
     const scale = timelineScale(dated.map(milestoneDates));
@@ -1446,7 +1483,8 @@ function milestoneChart(o, rev, hue) {
         name.append(people);
       }
       const date = el("small"); date.textContent = dates.start === dates.end ? dates.start : `${dates.start} — ${dates.end}`;
-      label.append(name, date);
+      const group = el("span", "timeline-group-label"); group.textContent = timelineGroupLabel(rev.payload, it);
+      label.append(name, date, group);
       const track = el("div", "gantt-track");
       for (const position of tickPositions) { const line = el("span", "gantt-gridline"); line.style.left = position + "%"; track.append(line); }
       const mark = chipBtn("", () => { details.hidden = !details.hidden; mark.setAttribute("aria-expanded", String(!details.hidden)); });
@@ -1463,11 +1501,12 @@ function milestoneChart(o, rev, hue) {
     }
     scroll.append(chart); box.append(scroll);
   }
-  for (const it of rev.payload.items.filter((it) => !dated.includes(it))) {
+  for (const it of items.filter((it) => !dated.includes(it))) {
     const note = el("div", "timeline-note");
     const title = el("b"); title.textContent = it.data.event || "补充说明";
     const p = el("p"); p.textContent = it.data.text || it.data.note || "日期待明确";
-    note.append(title, p, sourceLinksOf(it));
+    const group = el("span", "timeline-group-label"); group.textContent = timelineGroupLabel(rev.payload, it);
+    note.append(title, group, p, sourceLinksOf(it));
     addSourceTypePopover(note, it.epistemic_kind, `source-type-${rev.id}-${it.item_id}`);
     box.append(note);
   }
@@ -1488,7 +1527,7 @@ function deliveryTimeline(o, rev) {
       const d = it.data; const entry = el("div", "delivery-entry");
       const name = el("b"); name.textContent = `${d.deliverable} · ${d.granularity || "交付内容待明确"}`;
       // Date references are suggestions from D13, never asserted as committed delivery deadlines.
-      const match = dates.find((m) => d.granularity && m.data.event?.includes(d.granularity) && Number.isFinite(milestoneDates(m).from));
+      const match = deliveryDateMatch(d, dates);
       const time = el("p", "small");
       if (d.date) time.textContent = parseScheduleTime(d.date)?.label || d.date;
       else if (match) {
@@ -1573,6 +1612,11 @@ function itemCard(o, rev, it, hue) {
       if (k === "currency" && fields.some(field => moneyKeys.has(field))) continue;
       if (k === "participation") v = ({candidate:"候选",verified_available:"已核实可用",confirmed:"已确认参与"})[v] || v;
       if (o.type_key === "milestones" && ["date", "start", "end"].includes(k)) v = parseScheduleTime(v)?.label || v;
+      if (k === "timeline_group_ids") {
+        const timeline = DATA.objects.find(x => x.project_id === o.project_id && x.type_key === 'milestones');
+        const payload = o.type_key === 'milestones' ? rev.payload : (rev.id === o.current_revision_id ? headRev(timeline)?.payload : null);
+        v = payload ? timelineGroupLabel(payload, it) : (v.length ? v.join('、') + '（历史归属 ID）' : '未分组');
+      }
       if (k === "resource_item_id") {
         const resourceObject=DATA.objects.find(x=>x.project_id===o.project_id && x.type_key==='resources');
         const resource=headRev(resourceObject)?.payload.items?.find(x=>x.item_id===v);
@@ -1616,6 +1660,9 @@ function itemCard(o, rev, it, hue) {
   }
 
   if (o.type_key === "resources" && (dd.participation === "confirmed" || dd.status === "confirmed")) d.append(resourceScope(o, it));
+  if (o.type_key === "milestones" && dd.note) {
+    const note = el("p", "small"); note.textContent = dd.note; d.append(note);
+  }
 
   const footer = el("div", "item-footer");
   const sources = el("div", "item-sources");
@@ -1662,6 +1709,7 @@ function itemLabel(it, type_key) {
 }
 
 const FIELD_LABEL = {
+  timeline_group_ids: "制作内容归属",
   background:'背景', why_now:'当前契机', goal:'目标', core_problem:'核心问题', decision_standard:'决策标准', preference:'偏好',
   category:'类别', condition:'条件', measurements:'尺寸与测量', asset_use:'资产使用条件', audience_kind:'受众类型', profile:'受众描述', needs:'需求', touchpoints:'触达点',
   area:'分配方向', priority:'投入重点', amount_minor:'分配金额', allocation_kind:'分配性质', restraint:'克制项', review_opinion:'审查意见', timezone:'时区', review_focus:'Review 关注内容',

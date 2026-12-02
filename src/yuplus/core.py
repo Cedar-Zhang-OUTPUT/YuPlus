@@ -92,6 +92,10 @@ def fingerprint(db, project_id, revision_id, item_id):
     if item_id=='*':
         value['title']=r['payload'].get('title','')
         value['order']=r['payload'].get('item_order',r['payload'].get('block_order',[]))
+    if 'timeline_groups' in r['payload']:
+        used={group for entry in entries for group in entry.get('data',{}).get('timeline_group_ids',[])}
+        groups=[g for g in r['payload']['timeline_groups'] if item_id=='*' or g['id'] in used]
+        if item_id=='*' or groups:value['timeline_groups']=groups
     return digest(value)
 
 def is_fresh(db, project_id, revision_id, item_id, seen=None):

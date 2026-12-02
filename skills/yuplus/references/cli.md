@@ -86,6 +86,8 @@ For monitored group material, follow [chat-materials.md](chat-materials.md): gro
 
 ### draft.apply
 
+D13 supports operation-level `timeline_groups` (full replacement when supplied; omitted means preserve), and D13/D14 items accept `data.timeline_group_ids`. `draft show` includes the saved catalog and memberships, including historical revisions. Use the [multi-view schedule rules](objects.md#同一排期的多个视图); no separate schedule/view command exists.
+
 D25 uses `type_key=open_questions`, ordinary draft scope `project`, and the same `draft apply` / `draft show` commands. Read its writable fields with `PYTHON SKILL_DIR/scripts/inspect_contract.py command draft.apply --type open_questions` before writing; do not invent a separate questions command. `options` is a string array; status is `open`, `exploring`, `resolved`, `deferred` or `closed`. These are discussion states, not the D18 answer states. D18 also accepts optional `asked_by` and `answered_by`.
 
 - Top level: reason, objects[], decisions[], and optional instruction_source_version_id.

@@ -72,6 +72,9 @@ def change_lifecycle(ctx, command, request):
                    (now() if deleted else None, ctx.project_id, record['id']))
     ctx.changed_refs.append({**identity, 'field':'archived_at', 'deleted':deleted})
     if not source:
+        if record['type_key'] in {'milestones','deliverables'}:
+            from .draft import _check_final_timeline_groups
+            _check_final_timeline_groups(ctx)
         impacts = affected_objects(ctx.db, ctx.project_id)
         result.update(affected_draft_items=impacts['draft'], affected_reviews=impacts['review'])
     return {**result, 'effect':'changed', 'archived':deleted}

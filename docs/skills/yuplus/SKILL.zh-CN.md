@@ -326,3 +326,5 @@ PYTHON -m yuplus.export_bundle --data-dir DATA_DIR --project PROJECT_ID --output
 按需读取 [collaboration.zh-CN.md](collaboration.zh-CN.md)。show/pending/schedule 查看状态；pull/prepare 检查并保存来源，不改业务；create/bind/map/push/accept/resolve/pause/resume/scheduler-bind 需要 request-id，带正文的命令用 input 文件。step 包装原 source/draft/review 输入，仍遵守原校验。
 
 accept 的 handled_keys 必须完整列出本次已理解的远端变化章节；重新检查版本后才能接收。没有变化才可传空数组。创意方案 draft 使用 creative_proposals，反馈使用 creative_feedback；Review 使用 creative_plan 和 proposal:<真实条目ID>，新整理成果带 outline_version:2。编号仅用于展示。
+
+多制作内容排期（如 Mapping / MR）仍只有一个 D13：操作级 `timeline_groups` 定义视图目录，D13/D14 条目级 `timeline_group_ids` 定义归属。共享节点复用同一个 item_id，不创建多个 D13 或复制排期。省略目录保留现状，传数组替换；未知归属保留未分组。详见安装版 objects.md 的多视图规则。
